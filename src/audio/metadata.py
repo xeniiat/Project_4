@@ -137,10 +137,10 @@ class MetadataExtractor:
 
         for reader in self._readers:
             if reader.can_read(path):
-                logger.info("Читаем метаданные %s через %s", path, type(reader).__name__)
+                logger.info(
+                    "Читаем метаданные %s через %s", path, type(reader).__name__
+                )
                 return reader.read(path)
 
         logger.error("Неподдерживаемый формат: %s", path.suffix)
-        raise ValueError(
-            f"Формат '{path.suffix}' не поддерживается."
-        )
+        raise ValueError(f"Формат '{path.suffix}' не поддерживается.")
