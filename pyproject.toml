@@ -9,6 +9,11 @@ authors = [
     { name = "Крапивцева Анна"}
 ]
 requires-python = "==3.13.17"
+dependencies = [
+    'pydantic==2.14.4',
+    'requests==2.34.2',
+    'fastapi==0.165.0',
+]
 
 [project.scripts]
 project-4 = "project_4:main"
@@ -24,13 +29,37 @@ build-backend = "uv_build"
 [tool.ruff]
 line-length = 88
 target-version = "py313"
+extend-exclude = ['**/tests/**']
+force-exclude = true
 
 [tool.ruff.lint]
 select = ["E", "F", "I"]
+ignore = [
+    'D100',
+    'E501',
+    'RUF001', 'RUF002', 'RUF003'
+]
 
 [dependency-groups]
+test = ['pytest==9.2.0']
 dev = [
-    "pre-commit>=4.7.0",
-    "pytest>=9.2.0",
-    "tinytag>=2.3.2"
+    "pre-commit==4.7.0",
+    "tinytag>=2.3.2",
+    'mypy==2.4.1',
+    'ruff==0.17.3',
+    'black==26.10.1',
+    'isort==9.0.2'
 ]
+
+[tool.mypy]
+strict = true
+
+[tool.ruff.lint.pydocstyle]
+convention = 'pep257'
+
+[tool.black]
+line-length = 120
+
+[tool.isort]
+profile = 'black'
+line_length = 120

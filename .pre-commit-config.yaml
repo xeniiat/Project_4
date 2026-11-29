@@ -5,7 +5,7 @@ repos:
       - id: uv-lock
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.15.13  # Версия Ruff
+    rev: v0.17.3  # Версия Ruff
     hooks:
       - id: ruff-check
         args: [--fix]

@@ -14,7 +14,13 @@ from typing import Optional
 
 from tinytag import TinyTag
 
+from .loader import AudioLoadError
+
 logger = logging.getLogger(__name__)
+
+
+class MetadataReadError(AudioLoadError):
+    """Не удалось прочитать или разобрать метаданные аудиофайла."""
 
 
 @dataclass(frozen=True)
@@ -27,26 +33,29 @@ class AudioMetadata:
         file_size: Размер файла в байтах.
         duration: Длительность в секундах.
         sample_rate: Частота дискретизации в герцах.
-        bit_depth: Битность; для сжатых форматов может быть ``None``.
+        bit_depth: Битность; для сжатых форматов может быть ``None``,
+        channels: Число аудиоканалов (> 0).
     """
 
     file_size: int
     duration: float
     sample_rate: int
     bit_depth: Optional[int]
+    channels: int
 
     @property
     def bitrate(self) -> float:
         """Приблизительный битрейт в кбит/с.
 
         Считается как ``размер_в_битах / длительность / 1000``.
-        Для сжатых форматов это оценка, для WAV — точное значение.
 
         Returns:
             Битрейт в кбит/с или ``0.0``, если длительность неизвестна.
         """
         if self.duration <= 0:
-            return 0.0
+            raise MetadataReadError(
+                "Невозможно вычислить битрейт: длительность неизвестна"
+            )
         return (self.file_size * 8) / self.duration / 1000
 
     @property
