@@ -17,6 +17,8 @@ from .loader import AudioData, AudioLoadError
 
 logger = logging.getLogger(__name__)
 
+ALLOWED_CHANNELS = frozenset({1, 2})
+
 
 class MetadataReadError(AudioLoadError):
     """Не удалось прочитать или разобрать метаданные аудиофайла."""
@@ -63,6 +65,16 @@ class TinyTagMetadataReader:
             raise MetadataReadError(f"Не удалось прочитать метаданные: {path}") from exc
 
         frames, channels = audio.samples.shape
+
+        if channels not in ALLOWED_CHANNELS:
+            logger.error(
+                "Ожидается моно или стерео, получено каналов %s: %s",
+                channels,
+                path,
+            )
+            raise MetadataReadError(
+                f"Ожидается моно или стерео, получено каналов {channels}: {path}"
+            )
 
         return AudioMetadata(
             file_size=path.stat().st_size,
