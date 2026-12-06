@@ -56,9 +56,8 @@ make init
 
     make test        # pytest
     make lint        # ruff check --fix
-    make format      # isort + black
     make typecheck   # mypy
-    make check       # ruff + isort + black + mypy + pytest
+    make check       # ruff + mypy + pytest
 
 ## Пример запроса
 
