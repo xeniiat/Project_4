@@ -1,5 +1,6 @@
 """
 Извлечение метаданных аудиофайлов.
+
 Модуль читает заголовочную информацию (размер, длительность, частоту
 дискретизации, битность) из файла, который уже прошёл проверку
 требований.
@@ -11,13 +12,11 @@ import logging
 from dataclasses import dataclass
 from typing import Optional
 
-from tinytag import TinyTag
+from tinytag import TinyTag, TinyTagException
 
 from .loader import AudioData, AudioLoadError
 
 logger = logging.getLogger(__name__)
-
-ALLOWED_CHANNELS = frozenset({1, 2})
 
 
 class MetadataReadError(AudioLoadError):
@@ -60,9 +59,9 @@ class TinyTagMetadataReader:
 
         try:
             tag = TinyTag.get(str(path))
-        except Exception as exc:
-            logger.error("Не удалось прочитать метаданные %s: %s", path, exc)
-            raise MetadataReadError(f"Не удалось прочитать метаданные: {path}") from exc
+        except TinyTagException as exc:
+            logger.error('Не удалось прочитать метаданные %s: %s', path, exc)
+            raise MetadataReadError(f'Не удалось прочитать метаданные: {path}') from exc
 
         frames, channels = audio.samples.shape
 
@@ -79,7 +78,7 @@ class TinyTagMetadataReader:
         return AudioMetadata(
             file_size=path.stat().st_size,
             duration=frames / audio.sample_rate,
-            bit_depth=getattr(tag, "bitdepth", None),
+            bit_depth=getattr(tag, 'bitdepth', None),
             channels=channels,
         )
 
