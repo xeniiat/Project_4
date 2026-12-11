@@ -12,9 +12,9 @@
 
 ## Функционал
 
-- Загрузка аудиофайла и проверка его корректности.
-- Извлечение метаданных: формат, размер, длительность, частота
-  дискретизации, число каналов, битность, битрейт.
+- Загрузка аудиофайла и проверка его корректности: соответствие формата,
+частоты дискретизации, битрейт.
+- Извлечение метаданных: размер, длительность, число каналов, битность.
 - Проверка соответствия требованиям площадок:
   - форматы: MP3, FLAC, WAV, OGG;
   - битрейт: от 40 Кбит/с, рекомендуется ≥ 192 Кбит/с;
@@ -39,14 +39,61 @@
 git clone https://github.com/xeniiat/Project_4.git
 cd Project_4
 uv sync
+make init
 ```
+
+## Запуск
+
+    uv run uvicorn src.audio.main:app --reload
+
+После запуска:
+
+- API: http://127.0.0.1:8000
+- Swagger UI: http://127.0.0.1:8000/docs
+- ReDoc: http://127.0.0.1:8000/redoc
+
+## Проверки
+
+    make test        # pytest
+    make lint        # ruff check --fix
+    make format      # isort + black
+    make typecheck   # mypy
+    make check       # ruff + isort + black + mypy + pytest
+
+## Пример запроса
+
+    curl -X POST http://127.0.0.1:8000/analyze \
+      -F "file=@data/input/example.mp3"
+
+Файл: MP3, 44.1 кГц, стерео, 128 Кбит/с, 12 МБ, 13 минут.
+
+## Пример ответа
+
+    {
+      "file": "example.mp3",
+      "metadata": {
+        "file_size": 12582912,
+        "duration": 780.0,
+        "sample_rate": 44100,
+        "channels": 2,
+        "bit_depth": null
+      },
+      "loudness": {
+        "integrated_lufs": -16.2,
+        "true_peak_dbtp": -1.1,
+        "sample_peak": 0.89,
+        "rms": 0.12
+      },
+      "verdict": "Годен с замечаниями",
+      "reasons": ["Битрейт 128 Кбит/с ниже рекомендуемого (192 Кбит/с)"]
+    }
 
 ### Структура проекта
 
 • `src/audio/loader.py` — загрузка и проверка аудио.
 • `src/audio/main.py` — временная точка запуска загрузчика.
 • `src/project_4/` — пакет проекта и консольный entry point.
-• `tests/` — директория для модульных/юнит- тестов.
+• `tests/` — директория для модульных/юнит-тестов.
 • `pyproject.toml`, `uv.lock` — метаданные проекта и управляемые зависимости.
 • `Makefile` — основные команды установки, запуска и тестирования.
 • `.github/workflows/checks.yml` — проверка проекта в GitHub Actions.
