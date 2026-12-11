@@ -60,15 +60,15 @@ class TinyTagMetadataReader:
         try:
             tag = TinyTag.get(str(path))
         except TinyTagException as exc:
-            logger.error("Не удалось прочитать метаданные %s: %s", path, exc)
-            raise MetadataReadError(f"Не удалось прочитать метаданные: {path}") from exc
+            logger.error('Не удалось прочитать метаданные %s: %s', path, exc)
+            raise MetadataReadError(f'Не удалось прочитать метаданные: {path}') from exc
 
         frames, channels = audio.samples.shape
 
         return AudioMetadata(
             file_size=path.stat().st_size,
             duration=frames / audio.sample_rate,
-            bit_depth=getattr(tag, "bitdepth", None),
+            bit_depth=getattr(tag, 'bitdepth', None),
             channels=channels,
         )
 
