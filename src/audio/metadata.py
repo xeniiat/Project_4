@@ -77,6 +77,12 @@ class MetadataExtractor:
     """Извлекает метаданные из уже загруженного аудиофайла."""
 
     def __init__(self, reader: TinyTagMetadataReader | None = None) -> None:
+        """Создаёт экстрактор.
+
+        Args:
+            reader: Реализация чтения метаданных.
+                По умолчанию — ``TinyTagMetadataReader``.
+        """
         self._reader = reader or TinyTagMetadataReader()
 
     def extract(self, audio: AudioData) -> AudioMetadata:
@@ -91,5 +97,5 @@ class MetadataExtractor:
         Raises:
             MetadataReadError: если файл не удалось разобрать.
         """
-        logger.info("Метаданные %s", audio.path)
+        logger.info('Метаданные %s', audio.path)
         return self._reader.read(audio)

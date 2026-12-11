@@ -11,7 +11,7 @@ test:
 	uv run --locked pytest -q #q - для краткой инфы, флаг --group убран, т. к. pytest входит в стандартную dev-группу
 
 lint: #пока тоже этого нет, надо будет посмотреть, нужно ли переписать
-	uv run ruff check --fix . 
+	uv run ruff check --fix .
 
 format: #пока тоже этого нет, надо будет посмотреть, нужно ли переписать
 	uv run isort .
