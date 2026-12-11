@@ -13,6 +13,8 @@ dependencies = [
     'pydantic==2.14.4',
     'requests==2.34.2',
     'fastapi==0.165.0',
+    "soundfile>=0.14.0",
+    "tinytag>=2.3.2"
 ]
 
 [project.scripts]
