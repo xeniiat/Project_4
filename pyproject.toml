@@ -20,9 +20,15 @@ dependencies = [
 [project.scripts]
 project-4 = "project_4:main"
 
+[tool.uv]
+package = false
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
+
+[tool.mypy]
+strict = true
 
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14.0"]
@@ -34,34 +40,24 @@ target-version = "py313"
 extend-exclude = ['**/tests/**']
 force-exclude = true
 
+[tool.ruff.format]
+quote-style = "single"
+
 [tool.ruff.lint]
-select = ["E", "F", "I"]
+select = ["E", "F", "W", "C90", "B", "I", "D", "RUF"]
 ignore = [
-    'D100',
-    'E501',
-    'RUF001', 'RUF002', 'RUF003'
+    "D100",
+    "E501",
+    "RUF001", "RUF002", "RUF003",
 ]
-
-[dependency-groups]
-test = ['pytest==9.2.0']
-dev = [
-    "pre-commit==4.7.0",
-    "tinytag>=2.3.2",
-    'mypy==2.4.1',
-    'ruff==0.17.3',
-    'black==26.10.1',
-    'isort==9.0.2'
-]
-
-[tool.mypy]
-strict = true
 
 [tool.ruff.lint.pydocstyle]
-convention = 'pep257'
+convention = "pep257"
 
-[tool.black]
-line-length = 120
-
-[tool.isort]
-profile = 'black'
-line_length = 120
+[dependency-groups]
+dev = [
+    "pre-commit==4.7.0",
+    'mypy==2.4.1',
+    'ruff==0.17.3',
+    "pytest>=9.2.0",
+]
