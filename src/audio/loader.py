@@ -9,13 +9,16 @@ from pathlib import Path
 
 import numpy as np
 import soundfile as sf
+from tinytag import TinyTag, TinyTagException
 
 logger = logging.getLogger(__name__)
 
-SUPPORTED_EXTENSIONS = frozenset({".mp3", ".wav", ".flac", ".ogg"})
+SUPPORTED_EXTENSIONS = frozenset({".mp3", ".wav"}) #убраны ".flac", ".ogg"
 
-MIN_BITRATE_KBPS = 40
-RECOMMENDED_BITRATE_KBPS = 192
+MAX_FILE_SIZE = 200 * 1024 * 1024  # 200 МБ
+MAX_DURATION_SECONDS = 120 * 60  # 120 минут
+#MIN_BITRATE_KBPS = 40
+#RECOMMENDED_BITRATE_KBPS = 192
 
 
 class AudioLoadError(Exception):
@@ -34,8 +37,12 @@ class CorruptedAudioError(AudioLoadError):
     """Файл повреждён или не содержит корректных аудиоданных."""
 
 
-class LowBitrateError(AudioLoadError):
-    """Битрейт файла ниже минимально допустимого."""
+class FileTooLargeError(AudioLoadError): #убран class LowBitrateError, вместо него классы  AudioTooLongError и FileTooLargeError
+    """Размер файла превышает максимально допустимый."""
+
+
+class AudioTooLongError(AudioLoadError):
+    """Длительность аудиофайла превышает максимально допустимую."""
 
 
 class AudioData:
@@ -74,7 +81,7 @@ class AudioLoader:
     def load(self, path: str | Path) -> AudioData:
         """Проверяет и загружает файл.
 
-        Raises:
+        Поднимаются ошибки:
             AudioFileNotFoundError: файл не найден.
             UnsupportedFormatError: формат не поддерживается.
             CorruptedAudioError: файл повреждён или не содержит аудио.
@@ -100,8 +107,6 @@ class AudioLoader:
             logger.error("Файл не содержит аудиоданных: %s", path.name)
             raise CorruptedAudioError(f"Файл не содержит аудиоданных: {path.name}")
 
-        self._check_bitrate(path, frames=samples.shape[0], sample_rate=sample_rate)
-
         logger.info("Файл загружен: %s", path.name)
         return AudioData(samples, sample_rate, path)
 
@@ -117,29 +122,58 @@ class AudioLoader:
                 f"Доступные: {', '.join(sorted(self._supported))}"
             )
 
+        file_size = path.stat().st_size
+
+        if file_size > MAX_FILE_SIZE:
+            logger.error(
+                "Размер файла %d байт превышает лимит %d байт: %s",
+                file_size,
+                MAX_FILE_SIZE,
+                path.name,
+            )
+            raise FileTooLargeError(
+                f"Размер файла превышает допустимые 200 МБ: {path.name}"
+            )
+        
 
     @staticmethod
-    def _check_bitrate(path: Path, frames: int, sample_rate: int) -> None:
-        """Проверяет средний битрейт файла.
+    def _check_duration(path: Path) -> None:
+        """Проверяет длительность файла через TinyTag."""
 
-        Битрейт оценивается как размер файла / длительность, так что это
-        приблизительный результат.
-        """
-        duration_sec = frames / sample_rate
-        bitrate_kbps = path.stat().st_size * 8 / duration_sec / 1000
-
-        if bitrate_kbps < MIN_BITRATE_KBPS:
+        try:
+            tag = TinyTag.get(str(path))
+        except (TinyTagException, OSError) as exc:
             logger.error(
-                "Битрейт %.0f Кбит/с ниже минимального (%d Кбит/с): %s",
-                bitrate_kbps, MIN_BITRATE_KBPS, path.name,
+                "Не удалось прочитать метаданные файла %s: %s",
+                path.name,
+                exc,
             )
-            raise LowBitrateError(
-                f"Битрейт {bitrate_kbps:.0f} Кбит/с ниже минимально допустимого "
-                f"({MIN_BITRATE_KBPS} Кбит/с): {path.name}"
+            raise CorruptedAudioError(
+                f"Не удалось прочитать метаданные файла: {path.name}"
+            ) from exc
+
+        if tag.duration is None or tag.duration <= 0:
+            logger.error(
+                "Не удалось определить длительность файла: %s",
+                path.name,
             )
-        if bitrate_kbps < RECOMMENDED_BITRATE_KBPS:
-            logger.warning(
-                "Битрейт %.0f Кбит/с ниже рекомендуемого (%d Кбит/с): %s",
-                bitrate_kbps, RECOMMENDED_BITRATE_KBPS, path.name,
+            raise CorruptedAudioError(
+                f"Не удалось определить длительность файла: {path.name}"
             )
+
+        if tag.duration > MAX_DURATION_SECONDS:
+            logger.error(
+                "Длительность %.2f сек. превышает лимит %d сек.: %s",
+                tag.duration,
+                MAX_DURATION_SECONDS,
+                path.name,
+            )
+            raise AudioTooLongError(
+                f"Длительность файла превышает 120 минут: {path.name}"
+            )
+
+        logger.info(
+            "Длительность файла проверена: %.2f сек.",
+            tag.duration,
+        )
 

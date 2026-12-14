@@ -13,6 +13,6 @@ from src.audio.loader import AudioLoader
 logging.basicConfig(level=logging.INFO)
 
 ROOT_DIR = Path(__file__).resolve().parent
-audio = AudioLoader().load(ROOT_DIR.parent / 'example.mp3')
+audio = AudioLoader().load(ROOT_DIR / 'example.mp3')
 
 print(audio.samples.shape, audio.sample_rate, audio.path)
