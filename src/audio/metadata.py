@@ -38,6 +38,7 @@ class AudioMetadata:
     duration: float
     bit_depth: Optional[int]
     channels: int
+    bitrate: Optional[float]
 
 
 class TinyTagMetadataReader:
@@ -70,6 +71,7 @@ class TinyTagMetadataReader:
             duration=frames / audio.sample_rate,
             bit_depth=getattr(tag, 'bitdepth', None),
             channels=channels,
+            bitrate=getattr(tag, 'bitrate', None),
         )
 
 
