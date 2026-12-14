@@ -1,7 +1,9 @@
+"""Юнит-тесты для src/audio/loader.py."""
+
 from __future__ import annotations
 
-import logging
 from pathlib import Path
+from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pytest
@@ -12,7 +14,8 @@ from src.audio.loader import (
     AudioFileNotFoundError,
     AudioLoader,
     CorruptedAudioError,
-    LowBitrateError,
+    FileTooLargeError,
+    MAX_FILE_SIZE,
     UnsupportedFormatError,
 )
 
@@ -46,78 +49,68 @@ def empty_wav(tmp_path: Path) -> Path:
     )
     return path
 
-
-@pytest.fixture
-def low_bitrate_wav(tmp_path: Path) -> Path:
-    """WAV с битрейтом ниже MIN_BITRATE_KBPS."""
-    path = tmp_path / "low.wav"
-    sf.write(
-        path,
-        np.zeros((200, 1), dtype=np.float32),
-        4000,
-        subtype="PCM_U8",
-    )
-    return path
-
-
-@pytest.fixture
-def mid_bitrate_wav(tmp_path: Path) -> Path:
-    """WAV с битрейтом между MIN и RECOMMENDED (40–192 Кбит/с)."""
-    path = tmp_path / "mid.wav"
-    sf.write(
-        path,
-        np.zeros((8000 * 10, 1), dtype=np.float32),
-        8000,
-        subtype="PCM_U8",
-    )
-    return path
-
 def test_load_valid_wav_returns_audio_data(
-    loader: AudioLoader,
-    valid_wav: Path,
+        loader: AudioLoader,
+        valid_wav: Path,
 ) -> None:
-    audio = loader.load(valid_wav)
+    """Основной сценарий: валидный WAV загружается и возвращает AudioData."""
+    with patch("src.audio.loader.TinyTag.get", return_value=_fake_tag()):
+        audio = loader.load(valid_wav)
 
     assert isinstance(audio, AudioData)
     assert audio.path == valid_wav
     assert audio.sample_rate == 44100
     assert audio.samples.shape == (44100 * 2, 2)
 
+def test_file_size_exactly_at_limit_passes(
+    loader: AudioLoader,
+    valid_wav: Path,
+) -> None:
+    """Граница: файл ровно 200 МБ должен проходить."""
+    fake_stat = MagicMock()
+    fake_stat.st_size = MAX_FILE_SIZE
+    with patch.object(Path, "stat", return_value=fake_stat):
+        with patch("src.audio.loader.TinyTag.get", return_value=_fake_tag()):
+            audio = loader.load(valid_wav)
+    assert isinstance(audio, AudioData)
+
+def test_file_size_one_byte_over_limit_raises(
+    loader: AudioLoader,
+    valid_wav: Path,
+) -> None:
+    """Граница: файл на 1 байт больше 200 МБ должен отклоняться."""
+    fake_stat = MagicMock()
+    fake_stat.st_size = MAX_FILE_SIZE + 1
+    with patch.object(Path, "stat", return_value=fake_stat):
+        with pytest.raises(FileTooLargeError):
+            loader.load(valid_wav)
+
 def test_missing_file_raises(loader: AudioLoader, tmp_path: Path) -> None:
+    """Обработка ошибки: файла не существует."""
     with pytest.raises(AudioFileNotFoundError):
         loader.load(tmp_path / "nope.wav")
 
 def test_unsupported_extension_raises(loader: AudioLoader, tmp_path: Path) -> None:
+    """Обработка ошибки: расширение не входит в поддерживаемый список."""
     path = tmp_path / "file.txt"
     path.write_text("not audio")
     with pytest.raises(UnsupportedFormatError):
         loader.load(path)
 
 def test_corrupted_file_raises(loader: AudioLoader, tmp_path: Path) -> None:
+    """Обработка ошибки: файл с аудио-расширением, но битым содержимым."""
     path = tmp_path / "broken.mp3"
     path.write_bytes(b"not a real mp3")
     with pytest.raises(CorruptedAudioError):
         loader.load(path)
 
 def test_empty_audio_raises(loader: AudioLoader, empty_wav: Path) -> None:
+    """Обработка ошибки: валидный WAV, но без аудиоданных (0 кадров)."""
     with pytest.raises(CorruptedAudioError):
         loader.load(empty_wav)
 
-def test_low_bitrate_raises(loader: AudioLoader, low_bitrate_wav: Path) -> None:
-    with pytest.raises(LowBitrateError):
-        loader.load(low_bitrate_wav)
-
-def test_low_recommended_bitrate_logs_warning(
-    loader: AudioLoader,
-    mid_bitrate_wav: Path,
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    with caplog.at_level(logging.WARNING, logger="src.audio.loader"):
-        loader.load(mid_bitrate_wav)
-
-    assert any("ниже рекомендуемого" in r.message for r in caplog.records)
-
 def test_custom_supported_extensions(tmp_path: Path) -> None:
+    """Кастомный список заменяет дефолтный: .wav не входит в {'.flac'}."""
     loader = AudioLoader(supported_extensions={".flac"})
     path = tmp_path / "valid.wav"
     sf.write(path, np.zeros((44100, 1), dtype=np.float32), 44100, subtype="PCM_16")
