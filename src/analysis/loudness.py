@@ -29,7 +29,7 @@ def _calculate_short_term_lufs(
     samples: np.ndarray,
     sample_rate: int,
 ) -> list[float | None]:
-    """Рассчитывает Short-term LUFS по 3-секундным окнам."""
+    """Приближенно рассчитывает Short-term LUFS по 3-секундным окнам."""
     window_size = SHORT_TERM_WINDOW * sample_rate
     step = SHORT_TERM_STEP * sample_rate
 
@@ -64,7 +64,7 @@ def analyze_loudness(audio: AudioData) -> LoudnessMetrics:
     Returns:
         Объект LoudnessMetrics:
         - integrated_lufs: интегральная громкость записи;
-        - short_term_lufs: громкость на трёхсекундных окнах;
+        - short_term_lufs: приближенная оценка громкости на 3-секундных окнах;
         - true_peak_dbtp: оценка максимального пика с передискретизацией в dBTP;
         - sample_peak_db: максимальная амплитуда исходных сэмплов в dB;
         - rms: среднеквадратичная амплитуда.
