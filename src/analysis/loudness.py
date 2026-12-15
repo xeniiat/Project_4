@@ -81,11 +81,15 @@ def analyze_loudness(audio: AudioData) -> LoudnessMetrics:
         raise ValueError("Аудиоданные содержат некорректные значения.")
 
     # Integrated LUFS
-    meter = pyln.Meter(sample_rate)
-    integrated_lufs = meter.integrated_loudness(samples)
-
-    if not np.isfinite(integrated_lufs):
+    if len(samples) < sample_rate * 0.4:
         integrated_lufs = None
+        logger.warning(
+            "Аудиофайл слишком короткий для расчета Integrated LUFS (< 400 мс)"
+        )
+    else:
+        meter = pyln.Meter(sample_rate)
+        loudness = meter.integrated_loudness(samples)
+        integrated_lufs = float(loudness) if np.isfinite(loudness) else None
 
     # Short-term LUFS
     short_term_lufs = _calculate_short_term_lufs(
