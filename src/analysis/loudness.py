@@ -4,11 +4,22 @@ import logging
 
 import numpy as np
 import pyloudnorm as pyln
+from pydantic import BaseModel
 from scipy.signal import resample_poly
 
 from ..audio.loader import AudioData
 
 logger = logging.getLogger(__name__)
+
+
+class LoudnessMetrics(BaseModel):
+    """Метрики громкости аудиофайла."""
+    integrated_lufs: float | None
+    short_term_lufs: list[float | None]
+    true_peak: float | None
+    sample_peak: float | None
+    rms: float
+
 
 SHORT_TERM_WINDOW = 3  # Длина окна в секундах
 SHORT_TERM_STEP = 1    # Шаг между окнами в секундах
@@ -39,14 +50,14 @@ def _calculate_short_term_lufs(
     return results
 
 
-def analyze_loudness(audio: AudioData) -> dict:
+def analyze_loudness(audio: AudioData) -> LoudnessMetrics:
     """Рассчитывает основные метрики громкости аудиофайла.
 
     Args:
         audio: Объект с аудиосэмплами и частотой дискретизации.
 
     Returns:
-        Словарь с метриками:
+        Объект LoudnessMetrics:
         - integrated_lufs: интегральная громкость записи;
         - short_term_lufs: громкость на трёхсекундных окнах;
         - true_peak: оценка максимального пика с передискретизацией;
@@ -86,14 +97,12 @@ def analyze_loudness(audio: AudioData) -> dict:
     # RMS
     rms = float(np.sqrt(np.mean(samples ** 2)))
 
-    metrics = {
-        "integrated_lufs": integrated_lufs,
-        "short_term_lufs": short_term_lufs,
-        "true_peak": true_peak,
-        "sample_peak": sample_peak,
-        "rms": rms,
-    }
-
     logger.info("Анализ громкости завершён: %s", audio.path.name)
 
-    return metrics
+    return LoudnessMetrics(
+        integrated_lufs=integrated_lufs,
+        short_term_lufs=short_term_lufs,
+        true_peak=true_peak,
+        sample_peak=sample_peak,
+        rms=rms,
+    )
