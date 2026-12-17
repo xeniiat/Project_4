@@ -18,7 +18,7 @@ format: #исправлено в соответсвии с pyroject.toml, ком
 	uv run ruff format .
 
 typecheck: #пока тоже этого нет, надо будет посмотреть, нужно ли переписать
-	uv run mypy src/
+	uv run mypy --explicit-package-bases src/
 
 check: #пока есть не все, надо будет переписать
 	uv run ruff check .
