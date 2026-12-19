@@ -76,3 +76,31 @@ def test_two_channels_are_stereo(checker: QualityChecker) -> None:
 
     assert result.channels_status is True
     assert result.channels_message == "Стерео: 2 канала."
+
+
+def test_below_minimum_bitrate_is_invalid(checker: QualityChecker) -> None:
+    result = checker.evaluate(
+        _metadata(float(MIN_BITRATE - 1), channels=2)
+    )
+
+    assert result.bitrate_status is False
+    assert result.channels_status is True
+    assert result.verdict == 'не годен'
+
+
+def test_unsupported_channels_are_invalid(checker: QualityChecker) -> None:
+    result = checker.evaluate(_metadata(320.0, channels=3))
+
+    assert result.bitrate_status is True
+    assert result.channels_status is False
+    assert result.verdict == 'не годен'
+
+
+def test_invalid_bitrate_and_channels_are_invalid(
+    checker: QualityChecker,
+    ) -> None:
+    result = checker.evaluate( _metadata(float(MIN_BITRATE - 1), channels=3))
+
+    assert result.bitrate_status is False
+    assert result.channels_status is False
+    assert result.verdict == 'не годен'

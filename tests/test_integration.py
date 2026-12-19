@@ -11,10 +11,12 @@ from src.main import app
 
 @pytest.fixture
 def client() -> TestClient:
+    """Тестовый клиент FastAPI."""
     return TestClient(app)
 
 
 def create_wav(path: Path) -> Path:
+    """Стереофайл WAV в 1 секунду."""
     sample_rate = 44_100
 
     with wave.open(str(path), 'wb') as wav_file:
@@ -30,6 +32,7 @@ def test_analyze_audio_success(
     client: TestClient,
     tmp_path: Path,
 ) -> None:
+    """Основной сценарий: анализ WAV и формирование отчёта."""
     audio_path = create_wav(tmp_path / 'sample.wav')
 
     with audio_path.open('rb') as audio_file:
@@ -49,6 +52,7 @@ def test_analyze_audio_success(
 
 
 def test_analyze_without_file_returns_422(client: TestClient) -> None:
+    """Обработка ошибки: запрос без аудио."""
     response = client.post('/analyze')
 
     assert response.status_code == 422
@@ -56,6 +60,7 @@ def test_analyze_without_file_returns_422(client: TestClient) -> None:
 
 
 def test_analyze_unsupported_format_returns_415(client: TestClient) -> None:
+    """Обработка ошибки: файлы с неподдерживаемыми расширениеми."""
     response = client.post(
         '/analyze',
         files={'file': ('notes.txt', b'not an audio file', 'text/plain')},

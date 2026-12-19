@@ -20,6 +20,7 @@ from src.audio.loader import (
 
 
 def _fake_tag() -> MagicMock:
+    """Мок TinyTag с длительностью аудиофайла."""
     tag = MagicMock()
     tag.duration = 2.0
     return tag
@@ -27,6 +28,7 @@ def _fake_tag() -> MagicMock:
 
 @pytest.fixture
 def loader() -> AudioLoader:
+    """Загрузчик для теста."""
     return AudioLoader()
 
 
@@ -132,6 +134,7 @@ def test_empty_audio_raises(loader: AudioLoader, empty_wav: Path) -> None:
 
 
 def test_zero_channels_are_rejected() -> None:
+    """Обработка ошибки: 0 каналов."""
     samples = np.empty((1, 0), dtype=np.float32)
 
     with pytest.raises(InvalidAudioError):
