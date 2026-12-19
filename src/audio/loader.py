@@ -93,7 +93,7 @@ class AudioLoader:
                 dtype='float32',
                 always_2d=True,
             )
-        except (sf.SoundFileError, OSError) as exc:
+        except sf.SoundFileError as exc:
             logger.error(
                 'Не удалось прочитать аудиофайл %s: %s',
                 path.name,
@@ -138,7 +138,7 @@ class AudioLoader:
         """Проверяет длительность аудиофайла через TinyTag."""
         try:
             tag = TinyTag.get(str(path))
-        except (TinyTagException, OSError) as exc:
+        except TinyTagException as exc:
             logger.error(
                 'Не удалось прочитать метаданные файла %s: %s',
                 path.name,
