@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 
 from src.analysis.loudness import (
+    LoudnessMetrics,
     _calculate_short_term_lufs,
     analyze_loudness,
 )
@@ -29,42 +30,33 @@ def _sine(freq: float, duration: float, rate: int = 44100) -> np.ndarray:
     return np.sin(2 * np.pi * freq * t).astype(np.float32)
 
 
-def test_analyze_loudness_returns_expected_keys() -> None:
-    """Основной сценарий: функция возвращает ровно пять ожидаемых ключей."""
-    samples = np.stack([_sine(440, 2), _sine(440, 2)], axis=1)
-    metrics = analyze_loudness(_make_audio(samples))
-    assert set(metrics.keys()) == {
-        "integrated_lufs",
-        "short_term_lufs",
-        "true_peak",
-        "sample_peak",
-        "rms",
-    }
-
-
-def test_sample_peak_and_rms_on_known_signal() -> None:
+def test_sample_peak_db_and_rms() -> None:
     """Основной сценарий: на синусоиде амплитуды 1 peak ≈ 1, rms ≈ 1/√2."""
     samples = np.stack([_sine(440, 1), _sine(440, 1)], axis=1)
     metrics = analyze_loudness(_make_audio(samples))
-    assert metrics["sample_peak"] == pytest.approx(1.0, abs=0.01)
-    assert metrics["rms"] == pytest.approx(1 / np.sqrt(2), abs=0.02)
+    assert isinstance(metrics, LoudnessMetrics)
+    assert metrics.sample_peak_db == pytest.approx(0.0, abs=0.1)
+    assert metrics.rms == pytest.approx(1 / np.sqrt(2), abs=0.02)
+    assert metrics.true_peak_dbtp is not None
+    assert metrics.integrated_lufs is not None
+    assert isinstance(metrics.short_term_lufs, list)
 
 
-def test_short_term_lufs_returns_values_for_long_audio() -> None:
+def test_short_term_lufs_returns_values() -> None:
     """Основной сценарий: на 10-секундном аудио short-term возвращает значения."""
     samples = np.stack([_sine(440, 10), _sine(440, 10)], axis=1)
     result = _calculate_short_term_lufs(samples, 44100)
     assert len(result) > 0
 
 
-def test_short_term_lufs_empty_when_audio_shorter_than_window() -> None:
+def test_short_term_lufs_empty() -> None:
     """Граничный случай: аудио короче окна (3 с) — список пустой."""
     samples = np.stack([_sine(440, 2), _sine(440, 2)], axis=1)
     result = _calculate_short_term_lufs(samples, 44100)
     assert result == []
 
 
-def test_short_term_lufs_none_on_silence() -> None:
+def test_short_term_lufs_none() -> None:
     """Граничный случай: тишина — integrated_loudness даёт -inf, код ставит None."""
     samples = np.zeros((44100 * 10, 2), dtype=np.float32)
     result = _calculate_short_term_lufs(samples, 44100)
@@ -89,7 +81,7 @@ def test_empty_samples_raises() -> None:
 
 
 def test_non_finite_samples_raises() -> None:
-    """Обработка ошибки: None в сэмплах."""
+    """Обработка ошибки: NaN в сэмплах."""
     samples = np.zeros((44100, 2), dtype=np.float32)
     samples[0, 0] = np.nan
     audio = AudioData(samples=samples, sample_rate=44100, path=Path("x.wav"))
