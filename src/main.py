@@ -10,6 +10,7 @@ import tempfile
 from pathlib import Path
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
+from pydantic import BaseModel
 
 from src.audio.loader import (
     MAX_FILE_SIZE,
@@ -19,7 +20,7 @@ from src.audio.loader import (
     UnsupportedFormatError,
 )
 from src.audio.metadata import MetadataExtractor
-from src.audio.quality import QualityChecker
+from src.quality.evaluator import QualityChecker
 
 # ROOT_DIR = Path(__file__).resolve().parent
 # audio = AudioLoader().load(ROOT_DIR / 'example.mp3')
@@ -34,28 +35,65 @@ metadata_extractor = MetadataExtractor()
 quality_checker = QualityChecker()
 
 
-@app.get('/')
-def root():
+# Pydantic-схемы ответов API
+class AvailabilityResponse(BaseModel):
+    """Ответ проверки доступности API."""
+
+    message: str
+
+
+class MetadataResponse(BaseModel):
+    """Метаданные аудиофайла."""
+
+    file_size: int
+    duration: float
+    sample_rate: int
+    channels: int
+    bit_depth: int | None
+    bitrate: float | None
+
+
+class BitrateCheckResponse(BaseModel):
+    """Результат проверки битрейта."""
+
+    passed: bool | None
+    message: str
+
+
+class QualityResponse(BaseModel):
+    """Результат оценки качества аудиофайла."""
+
+    verdict: str
+    checks: dict[str, BitrateCheckResponse]
+
+
+class AnalyzeResponse(BaseModel):
+    """Ответ API с результатами анализа аудиофайла."""
+
+    file: str
+    metadata: MetadataResponse
+    quality: QualityResponse
+
+
+@app.get('/', response_model=AvailabilityResponse)
+def root() -> AvailabilityResponse:
     """Проверка доступности API."""
-    return {'message': 'Анализатор работает'}
+    return AvailabilityResponse(message='Анализатор работает')
 
 
-@app.post('/analyze')
+@app.post('/analyze', response_model=AnalyzeResponse)
 def analyze_audio(
     file: UploadFile = File(...),  # noqa: B008
-):
-    """Принимает аудиофайл и извлекает его метаданные."""
+) -> AnalyzeResponse:
+    """Принимает аудиофайл и возвращает его метаданные и оценку качества."""
     filename = Path(file.filename or 'audio').name
     extension = Path(filename).suffix.lower()
 
     logger.info('Получен файл: %s', filename)
 
     try:
-        # временная папку для загруженного файла.
         with tempfile.TemporaryDirectory() as temp_dir:
             temp_path = Path(temp_dir) / f'uploaded{extension}'
-
-            # Сохраняем файл частями.
             file_size = 0
 
             with temp_path.open('wb') as temp_file:
@@ -85,44 +123,42 @@ def analyze_audio(
             metadata = metadata_extractor.extract(audio)
             quality = quality_checker.evaluate(metadata)
 
-            # Формируем ответ.
-            response = {
-                'file': filename,
-                'metadata': {
-                    'file_size': metadata.file_size,
-                    'duration': round(metadata.duration, 2),
-                    'sample_rate': metadata.sample_rate,
-                    'channels': metadata.channels,
-                    'bit_depth': metadata.bit_depth,
-                    'bitrate': metadata.bitrate,
-                },
-                'quality': {
-                    'verdict': quality.verdict,
-                    'checks': {
-                        'bitrate': {
-                            'passed': quality.bitrate_passed,
-                            'message': quality.bitrate_message,
-                        },
+            response = AnalyzeResponse(
+                file=filename,
+                metadata=MetadataResponse(
+                    file_size=metadata.file_size,
+                    duration=round(metadata.duration, 2),
+                    sample_rate=metadata.sample_rate,
+                    channels=metadata.channels,
+                    bit_depth=metadata.bit_depth,
+                    bitrate=metadata.bitrate,
+                ),
+                quality=QualityResponse(
+                    verdict=quality.verdict,
+                    checks={
+                        'bitrate': BitrateCheckResponse(
+                            passed=quality.bitrate_passed,
+                            message=quality.bitrate_message,
+                        ),
                     },
-                },
-            }
+                ),
+            )
 
             logger.info('Обработка файла завершена: %s', filename)
-
             return response
 
     except HTTPException:
         raise
 
-    except UnsupportedFormatError as exc:
-        raise HTTPException(
-            status_code=415,
-            detail=str(exc),
-        ) from exc
-
     except AudioFileNotFoundError as exc:
         raise HTTPException(
             status_code=404,
+            detail=str(exc),
+        ) from exc
+
+    except UnsupportedFormatError as exc:
+        raise HTTPException(
+            status_code=415,
             detail=str(exc),
         ) from exc
 

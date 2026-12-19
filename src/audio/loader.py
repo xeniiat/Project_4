@@ -8,7 +8,7 @@ import logging
 from pathlib import Path
 
 import numpy as np
-import soundfile as sf
+import soundfile as sf  # type: ignore[import-untyped]
 from tinytag import TinyTag, TinyTagException
 
 logger = logging.getLogger(__name__)

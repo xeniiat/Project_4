@@ -3,7 +3,7 @@
 import logging
 from dataclasses import dataclass
 
-from .metadata import AudioMetadata
+from src.audio.metadata import AudioMetadata
 
 logger = logging.getLogger(__name__)
 
