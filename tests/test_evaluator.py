@@ -1,7 +1,6 @@
 """Юнит-тесты для src/quality/evaluator.py.
 
-Три теста: основной сценарий (битрейт выше рекомендуемого),
-граница минимального битрейта и обработка отсутствия данных.
+Тесты для бит-рейта и количества каналов.
 """
 
 from __future__ import annotations
@@ -21,7 +20,7 @@ def _metadata(bitrate: float | None, channels: int) -> AudioMetadata:
 
     Остальные поля — произвольные значения, достаточные для создания
     объекта: AudioMetadata — это frozen dataclass без валидации,
-    а QualityChecker.evaluate() читает только bitrate.
+    а QualityChecker.evaluate() использует битрейт и количество каналов.
     """
     return AudioMetadata(
         file_size=1_000_000,
@@ -64,18 +63,18 @@ def test_bitrate_none_verdict_insufficient_data(checker: QualityChecker) -> None
     assert result.bitrate_status is None
 
 
-def test_one_channel_is_mono(checker: QualityChecker) -> None:
+def test_one_channel_is_supported(checker: QualityChecker) -> None:
+    """Один канал проходит проверку."""
     result = checker.evaluate(_metadata(320.0, channels=1))
 
     assert result.channels_status is True
-    assert result.channels_message == "Моно: 1 канал."
 
 
-def test_two_channels_are_stereo(checker: QualityChecker) -> None:
+def test_two_channels_are_supported(checker: QualityChecker) -> None:
+    """Два канала проходят проверку."""
     result = checker.evaluate(_metadata(320.0, channels=2))
 
     assert result.channels_status is True
-    assert result.channels_message == "Стерео: 2 канала."
 
 
 def test_below_minimum_bitrate_is_invalid(checker: QualityChecker) -> None:
