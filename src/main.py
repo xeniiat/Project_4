@@ -53,18 +53,25 @@ class MetadataResponse(BaseModel):
     bitrate: float | None
 
 
-class BitrateCheckResponse(BaseModel):
-    """Результат проверки битрейта."""
+class QualityCheckResponse(BaseModel):
+    """Результат отдельной проверки качества."""
 
-    passed: bool | None
+    status: bool | None
     message: str
+
+
+class QualityChecksResponse(BaseModel):
+    """Результаты проверок качества."""
+
+    bitrate: QualityCheckResponse
+    channels: QualityCheckResponse
 
 
 class QualityResponse(BaseModel):
     """Результат оценки качества аудиофайла."""
 
     verdict: str
-    checks: dict[str, BitrateCheckResponse]
+    checks: QualityChecksResponse
 
 
 class AnalyzeResponse(BaseModel):
@@ -110,7 +117,6 @@ def analyze_audio(
                             status_code=413,
                             detail='Размер файла превышает допустимые 200 МиБ.',
                         )
-
                     temp_file.write(chunk)
 
             logger.info(
@@ -135,12 +141,16 @@ def analyze_audio(
                 ),
                 quality=QualityResponse(
                     verdict=quality.verdict,
-                    checks={
-                        'bitrate': BitrateCheckResponse(
-                            passed=quality.bitrate_passed,
+                    checks=QualityChecksResponse(
+                        bitrate=QualityCheckResponse(
+                            status=quality.bitrate_status,
                             message=quality.bitrate_message,
                         ),
-                    },
+                        channels=QualityCheckResponse(
+                            status=quality.channels_status,
+                            message=quality.channels_message,
+                        ),
+                    ),
                 ),
             )
 

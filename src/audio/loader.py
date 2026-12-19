@@ -18,7 +18,6 @@ SUPPORTED_EXTENSIONS = frozenset({'.mp3', '.wav'})
 MAX_FILE_SIZE = 200 * 1024 * 1024  # 200 МиБ
 MAX_DURATION_SECONDS = 120 * 60  # 120 минут
 MIN_SAMPLE_RATE = 44_100  # Гц
-SUPPORTED_CHANNELS = frozenset({1, 2})
 
 
 class AudioLoadError(Exception):
@@ -173,15 +172,7 @@ class AudioLoader:
                 f'допустимых {MIN_SAMPLE_RATE} Гц: {filename}'
             )
 
-        if samples.ndim != 2 or samples.shape[0] == 0:
+        if samples.ndim != 2 or samples.shape[0] == 0 or samples.shape[1] == 0:
             raise InvalidAudioError(
                 f'Файл не содержит корректных аудиоданных: {filename}'
-            )
-
-        channels = samples.shape[1]
-
-        if channels not in SUPPORTED_CHANNELS:
-            raise InvalidAudioError(
-                f'Количество каналов ({channels}) не поддерживается. '
-                f'Допустимо: 1 (моно) или 2 (стерео): {filename}'
             )
