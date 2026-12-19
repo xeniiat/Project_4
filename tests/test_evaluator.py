@@ -16,11 +16,7 @@ from src.quality.evaluator import (
 
 
 def _metadata(bitrate: float | None, channels: int) -> AudioMetadata:
-    """Создаёт AudioMetadata с заданным битрейтом и количеством каналов.
-
-    Остальные поля — произвольные значения, достаточные для создания
-    объекта: AudioMetadata — это frozen dataclass без валидации,
-    а QualityChecker.evaluate() использует битрейт и количество каналов.
+    """Создание AudioMetadata с заданным битрейтом и количеством каналов.
     """
     return AudioMetadata(
         file_size=1_000_000,
