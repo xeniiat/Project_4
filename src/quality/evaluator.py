@@ -55,15 +55,15 @@ class QualityChecker:
         elif bitrate < RECOMMENDED_BITRATE:
             bitrate_status = True
             bitrate_message = (
-                f'Битрейт {bitrate:.1f} Кбит/с соответствует '
-                f'минимальному значению {MIN_BITRATE} Кбит/с, '
-                f'но ниже рекомендуемых {RECOMMENDED_BITRATE} Кбит/с.'
+                f'Битрейт {bitrate:.1f} Кбит/с удовлетворяет '
+                f'минимальному значению ({MIN_BITRATE} Кбит/с), '
+                f'но ниже рекомендованного ({RECOMMENDED_BITRATE} Кбит/с).'
             )
         else:
             bitrate_status = True
             bitrate_message = (
                 f'Битрейт {bitrate:.1f} Кбит/с соответствует '
-                f'рекомендуемому значению {RECOMMENDED_BITRATE} Кбит/с.'
+                f'рекомендуемому значению (от {RECOMMENDED_BITRATE} Кбит/с).'
             )
 
         if not channels_status or bitrate_status is False:

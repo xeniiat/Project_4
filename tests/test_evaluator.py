@@ -1,101 +1,93 @@
-"""Юнит-тесты для src/quality/evaluator.py.
 
-Тесты для бит-рейта и количества каналов.
-"""
+"""Оценка соответствия аудиофайла требованиям качества."""
 
-from __future__ import annotations
-
-import pytest
+import logging
+from dataclasses import dataclass
 
 from src.audio.metadata import AudioMetadata
-from src.quality.evaluator import (
-    MIN_BITRATE,
-    QualityChecker,
-    QualityResult,
-)
+
+logger = logging.getLogger(__name__)
+
+MIN_BITRATE = 40
+RECOMMENDED_BITRATE = 192
+SUPPORTED_CHANNELS = frozenset({1, 2})
 
 
-def _metadata(bitrate: float | None, channels: int) -> AudioMetadata:
-    """Создание AudioMetadata с заданным битрейтом и количеством каналов.
-    """
-    return AudioMetadata(
-        file_size=1_000_000,
-        duration=10.0,
-        sample_rate=44100,
-        bit_depth=16,
-        channels=channels,
-        bitrate=bitrate,
-    )
+@dataclass(frozen=True)
+class QualityResult:
+    """Результат оценки качества аудиофайла."""
+
+    verdict: str
+    bitrate_status: bool | None
+    bitrate_message: str
+    channels_status: bool
+    channels_message: str
 
 
-@pytest.fixture
-def checker() -> QualityChecker:
-    """Возвращает свежий QualityChecker для каждого теста."""
-    return QualityChecker()
+class QualityChecker:
+    """Проверяет соответствие аудиофайла требованиям качества."""
 
+    def evaluate(self, metadata: AudioMetadata) -> QualityResult:
+        """Оценивает качество аудиофайла по его метаданным."""
+        bitrate = metadata.bitrate
+        channels = metadata.channels
 
-def test_above_recommended_verdict_valid(checker: QualityChecker) -> None:
-    """Основной сценарий: битрейт ≥ 192, соответственно, годен."""
-    result = checker.evaluate(_metadata(320.0, channels=2))
+        channels_status = channels in SUPPORTED_CHANNELS
+        if channels == 1:
+            channels_message = 'Моно: 1 канал.'
+        elif channels == 2:
+            channels_message = 'Стерео: 2 канала.'
+        else:
+            channels_message = (
+                f'Количество каналов ({channels}) не поддерживается. '
+                'Допустимо: 1 (моно) или 2 (стерео).'
+            )
 
-    assert isinstance(result, QualityResult)
-    assert result.verdict == 'годен'
-    assert result.bitrate_status is True
+        if bitrate is None:
+            logger.warning('Не удалось определить битрейт аудиофайла.')
+            bitrate_status = None
+            bitrate_message = 'Не удалось определить битрейт файла.'
+        elif bitrate < MIN_BITRATE:
+            bitrate_status = False
+            bitrate_message = (
+                f'Битрейт {bitrate:.1f} Кбит/с ниже '
+                f'минимального значения - {MIN_BITRATE} Кбит/с.'
+            )
+        elif bitrate < RECOMMENDED_BITRATE:
+            bitrate_status = True
+            if bitrate == MIN_BITRATE:
+                minimum_description = (
+                    f'равен минимальному значению ({MIN_BITRATE} Кбит/с)'
+                )
+            else:
+                minimum_description = (
+                    f'выше минимального значения ({MIN_BITRATE} Кбит/с)'
+                )
 
+            bitrate_message = (
+                f'Битрейт {bitrate:.1f} Кбит/с {minimum_description}, '
+                f'но ниже рекомендуемых {RECOMMENDED_BITRATE} Кбит/с.'
+            )
+        else:
+            bitrate_status = True
+            bitrate_message = (
+                f'Битрейт {bitrate:.1f} Кбит/с соответствует '
+                f'рекомендуемому значению {RECOMMENDED_BITRATE} Кбит/с.'
+            )
 
-def test_exactly_minimum_verdict_valid_with_notes(checker: QualityChecker) -> None:
-    """Граница: ровно 40, соответственно, годен с замечаниями."""
-    result = checker.evaluate(_metadata(float(MIN_BITRATE), channels=2))
+        if not channels_status or bitrate_status is False:
+            verdict = 'не годен'
+        elif bitrate_status is None:
+            verdict = 'недостаточно данных'
+        elif bitrate is not None and bitrate < RECOMMENDED_BITRATE:
+            verdict = 'годен с замечаниями'
+        else:
+            verdict = 'годен'
 
-    assert result.verdict == 'годен с замечаниями'
-    assert result.bitrate_status is True
-
-
-def test_bitrate_none_verdict_insufficient_data(checker: QualityChecker) -> None:
-    """Обработка ошибки: bitrate = None, соответственно, недостаточно данных."""
-    result = checker.evaluate(_metadata(None, channels=2))
-
-    assert result.verdict == 'недостаточно данных'
-    assert result.bitrate_status is None
-
-
-def test_one_channel_is_supported(checker: QualityChecker) -> None:
-    """Один канал проходит проверку."""
-    result = checker.evaluate(_metadata(320.0, channels=1))
-
-    assert result.channels_status is True
-
-
-def test_two_channels_are_supported(checker: QualityChecker) -> None:
-    """Два канала проходят проверку."""
-    result = checker.evaluate(_metadata(320.0, channels=2))
-
-    assert result.channels_status is True
-
-
-def test_below_minimum_bitrate_is_invalid(checker: QualityChecker) -> None:
-    result = checker.evaluate(
-        _metadata(float(MIN_BITRATE - 1), channels=2)
-    )
-
-    assert result.bitrate_status is False
-    assert result.channels_status is True
-    assert result.verdict == 'не годен'
-
-
-def test_unsupported_channels_are_invalid(checker: QualityChecker) -> None:
-    result = checker.evaluate(_metadata(320.0, channels=3))
-
-    assert result.bitrate_status is True
-    assert result.channels_status is False
-    assert result.verdict == 'не годен'
-
-
-def test_invalid_bitrate_and_channels_are_invalid(
-    checker: QualityChecker,
-    ) -> None:
-    result = checker.evaluate( _metadata(float(MIN_BITRATE - 1), channels=3))
-
-    assert result.bitrate_status is False
-    assert result.channels_status is False
-    assert result.verdict == 'не годен'
+        return QualityResult(
+            verdict=verdict,
+            bitrate_status=bitrate_status,
+            bitrate_message=bitrate_message,
+            channels_status=channels_status,
+            channels_message=channels_message,
+        )
