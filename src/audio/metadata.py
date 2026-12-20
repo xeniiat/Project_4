@@ -1,0 +1,94 @@
+"""Извлечение метаданных аудиофайлов."""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass
+from typing import Optional
+
+from tinytag import TinyTag, TinyTagException
+
+from .loader import AudioData, AudioLoadError
+
+logger = logging.getLogger(__name__)
+
+
+class MetadataReadError(AudioLoadError):
+    """Не удалось прочитать или разобрать метаданные аудиофайла."""
+
+
+@dataclass(frozen=True)
+class AudioMetadata:
+    """Метаданные аудиофайла."""
+
+    file_size: int
+    duration: float
+    sample_rate: int
+    bit_depth: Optional[int]
+    channels: int
+    bitrate: Optional[float]
+
+
+class TinyTagMetadataReader:
+    """Читает метаданные через ``tinytag`` (MP3, WAV)."""
+
+    def read(self, audio: AudioData) -> AudioMetadata:
+        """Читает параметры аудиофайла.
+
+        Args:
+            audio: Путь к аудиофайлу (уже проверенному).
+
+        Returns:
+            Заполненный объект ``AudioMetadata``.
+
+        Raises:
+            MetadataReadError: если файл не удаётся разобрать
+        """
+        path = audio.path
+
+        try:
+            tag = TinyTag.get(str(path))
+        except (TinyTagException, OSError) as exc:
+            logger.error('Не удалось прочитать метаданные %s: %s', path.name, exc)
+            raise MetadataReadError(
+                f'Не удалось прочитать метаданные: {path.name}'
+            ) from exc
+
+        frames, channels = audio.samples.shape
+
+        return AudioMetadata(
+            file_size=path.stat().st_size,
+            duration=frames / audio.sample_rate,
+            sample_rate=audio.sample_rate,
+            bit_depth=getattr(tag, 'bitdepth', None),
+            channels=channels,
+            bitrate=getattr(tag, 'bitrate', None),
+        )
+
+
+class MetadataExtractor:
+    """Извлекает метаданные из уже загруженного аудиофайла."""
+
+    def __init__(self, reader: TinyTagMetadataReader | None = None) -> None:
+        """Создаёт экстрактор.
+
+        Args:
+            reader: Реализация чтения метаданных.
+                По умолчанию — ``TinyTagMetadataReader``.
+        """
+        self._reader = reader or TinyTagMetadataReader()
+
+    def extract(self, audio: AudioData) -> AudioMetadata:
+        """Извлекает метаданные аудиофайла.
+
+        Args:
+            audio: Уже загруженный и проверенный аудиофайл.
+
+        Returns:
+            Заполненный объект ``AudioMetadata``.
+
+        Raises:
+            MetadataReadError: если файл не удалось разобрать.
+        """
+        logger.info('Извлечение метаданных: %s', audio.path.name)
+        return self._reader.read(audio)
