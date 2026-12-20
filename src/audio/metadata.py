@@ -1,10 +1,4 @@
-"""
-Извлечение метаданных аудиофайлов.
-
-Модуль читает заголовочную информацию (размер, длительность, частоту
-дискретизации, битность) из файла, который уже прошёл проверку
-требований.
-"""
+"""Извлечение метаданных аудиофайлов."""
 
 from __future__ import annotations
 
@@ -25,23 +19,18 @@ class MetadataReadError(AudioLoadError):
 
 @dataclass(frozen=True)
 class AudioMetadata:
-    """Метаданные аудиофайла.
-
-    Attributes:
-        file_size: Размер файла в байтах.
-        duration: Длительность в секундах.
-        bit_depth: Битность; для сжатых форматов может быть ``None``,
-        channels: Число аудиоканалов.
-    """
+    """Метаданные аудиофайла."""
 
     file_size: int
     duration: float
+    sample_rate: int
     bit_depth: Optional[int]
     channels: int
+    bitrate: Optional[float]
 
 
 class TinyTagMetadataReader:
-    """Читает метаданные через ``tinytag`` (MP3, FLAC, WAV, OGG)."""
+    """Читает метаданные через ``tinytag`` (MP3, WAV)."""
 
     def read(self, audio: AudioData) -> AudioMetadata:
         """Читает параметры аудиофайла.
@@ -59,17 +48,21 @@ class TinyTagMetadataReader:
 
         try:
             tag = TinyTag.get(str(path))
-        except TinyTagException as exc:
-            logger.error('Не удалось прочитать метаданные %s: %s', path, exc)
-            raise MetadataReadError(f'Не удалось прочитать метаданные: {path}') from exc
+        except (TinyTagException, OSError) as exc:
+            logger.error('Не удалось прочитать метаданные %s: %s', path.name, exc)
+            raise MetadataReadError(
+                f'Не удалось прочитать метаданные: {path.name}'
+            ) from exc
 
         frames, channels = audio.samples.shape
 
         return AudioMetadata(
             file_size=path.stat().st_size,
             duration=frames / audio.sample_rate,
+            sample_rate=audio.sample_rate,
             bit_depth=getattr(tag, 'bitdepth', None),
             channels=channels,
+            bitrate=getattr(tag, 'bitrate', None),
         )
 
 
@@ -97,5 +90,5 @@ class MetadataExtractor:
         Raises:
             MetadataReadError: если файл не удалось разобрать.
         """
-        logger.info('Метаданные %s', audio.path)
+        logger.info('Извлечение метаданных: %s', audio.path.name)
         return self._reader.read(audio)
