@@ -36,11 +36,15 @@
 ```bash
 git clone https://github.com/xeniiat/Project_4.git
 cd Project_4
-make init
+uv sync
+uv run pre-commit install
 ```
 
-! Примечание: Команда ```make init``` синхронизирует окружение (```uv sync```) и 
-устанавливает pre-commit. При необходимости можно выполнить только ```uv sync```.
+Либо через Makefile (если установлен `make`):
+
+```bash
+make init
+```
 
 ## Запуск
 
@@ -54,12 +58,16 @@ make init
 
 ## Проверки
 
+Через Makefile (Linux/macOS/WSL/CI):
+
     make test # pytest
     make lint # ruff check --fix
     make format # форматирование (ruff format / isort + black)
     make typecheck # mypy src/
     make check # ruff + isort/format check + mypy + pytest
     make sync # uv sync --locked --all-groups
+
+CI-проверки запускаются автоматически в GitHub Actions (`.github/workflows/checks.yml`) при push и pull request.
 
 ## Пример запроса
 
@@ -72,29 +80,46 @@ make init
 
 Успешный ответ (200 OK)
 
-    {
-      "file": "example.mp3",
-      "metadata": {
-        "file_size": 12582912,
-        "duration": 780.0,
-        "sample_rate": 44100,
-        "channels": 2,
-        "bit_depth": null
-        "bitrate": 128.0
-      },
-      "quality": {
-      "verdict": "годен с замечаниями",
-      "checks": {
-        "bitrate": {
-          "status": true,
-          "message": "Битрейт 128.0 Кбит/с соответствует минимальному значению 40 Кбит/с, но ниже рекомендуемых 192 Кбит/с."
-        },
-        "channels": {
-          "status": true,
-          "message": "Стерео: 2 канала."
-        }
-      }
+```json
+{
+  "file": "example.mp3",
+  "metadata": {
+    "file_size": 6444811,
+    "duration": 159.44,
+    "sample_rate": 44100,
+    "channels": 2,
+    "bit_depth": null,
+    "bitrate": 320.0
+  },
+  "quality": {
+    "verdict": "годен",
+    "checks": {
+      "bitrate": "Битрейт 320.0 Кбит/с соответствует рекомендуемому значению (от 192 Кбит/с).",
+      "channels": "Стерео: 2 канала."
     }
+  },
+  "loudness": {
+    "integrated_lufs": -9.72,
+    "true_peak_dbtp": 0.44,
+    "sample_peak": 1.05,
+    "rms": 0.31
+  },
+  "status": "Файл соответствует требованиям."
+}
+```
+
+При отклонении файла API возвращает JSON с полями `status`, `quality` и
+`detail`, например:
+
+```json
+{
+  "status": "Файл не соответствует требованиям.",
+  "quality": {
+    "verdict": "не годен"
+  },
+  "detail": "Формат '.txt' не поддерживается. Доступные: .mp3, .wav"
+}
+```
 
 ### Коды ответа
 
@@ -123,6 +148,7 @@ make init
 * 29.11 — настроены проект и uv, зависимости, загрузка MP3/WAV/FLAC/OGG с проверками формата и битрейта, Makefile, pytest и GitHub Actions. Модули метаданных, громкости и pre-commit находятся на ревью, а юнит-тесты — в разработке.
 * 13.12 — после общего собрания было утверждено, что дорабатываем тесты и FastAPI, функционал оставляем. При выводе результатов будет загружаться файл в формате json. 
 * 19.12 — добавлены Pydantic-схемы ответов API, модуль оценки качества (evaluator.py), модуль метрик громкости (loudness.py), юнит-тесты и интеграционные тесты API; httpx добавлен в dev-зависимости для тестирования.
+* 20.12 — добавлен расчёт метрик громкости (`loudness.py`), результаты интегрированы в ответ `/analyze`; добавлены статусы и структурированные ответы при отклонении файла; обновлены зависимости (`numpy`, `pyloudnorm`, `scipy`).
 
 
 ### Будущие планы
