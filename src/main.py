@@ -10,8 +10,10 @@ import tempfile
 from pathlib import Path
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from src.analysis.loudness import analyze_loudness
 from src.audio.loader import (
     MAX_FILE_SIZE,
     AudioFileNotFoundError,
@@ -27,6 +29,13 @@ from src.quality.evaluator import QualityChecker
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+STATUS_MESSAGES = {
+    'годен': 'Файл соответствует требованиям.',
+    'годен с замечаниями': 'Файл соответствует требованиям с замечаниями.',
+    'не годен': 'Файл не соответствует требованиям.',
+    'недостаточно данных': 'Недостаточно данных для оценки файла.',
+}
 
 app = FastAPI()
 
@@ -53,18 +62,11 @@ class MetadataResponse(BaseModel):
     bitrate: float | None
 
 
-class QualityCheckResponse(BaseModel):
-    """Результат отдельной проверки качества."""
-
-    status: bool | None
-    message: str
-
-
 class QualityChecksResponse(BaseModel):
     """Результаты проверок качества."""
 
-    bitrate: QualityCheckResponse
-    channels: QualityCheckResponse
+    bitrate: str
+    channels: str
 
 
 class QualityResponse(BaseModel):
@@ -74,12 +76,35 @@ class QualityResponse(BaseModel):
     checks: QualityChecksResponse
 
 
+class LoudnessResponse(BaseModel):
+    """Метрики громкости."""
+
+    integrated_lufs: float | None
+    true_peak_dbtp: float | None
+    sample_peak: float
+    rms: float
+
+
 class AnalyzeResponse(BaseModel):
     """Ответ API с результатами анализа аудиофайла."""
 
     file: str
     metadata: MetadataResponse
     quality: QualityResponse
+    loudness: LoudnessResponse
+    status: str
+
+
+def rejected_response(status_code: int, detail: str) -> JSONResponse:
+    """Ответ для аудиофайла, который не прошел проверку."""
+    return JSONResponse(
+        status_code=status_code,
+        content={
+            'status': 'Файл не соответствует требованиям.',
+            'quality': {'verdict': 'не годен'},
+            'detail': detail,
+        },
+    )
 
 
 @app.get('/', response_model=AvailabilityResponse)
@@ -91,7 +116,7 @@ def root() -> AvailabilityResponse:
 @app.post('/analyze', response_model=AnalyzeResponse)
 def analyze_audio(
     file: UploadFile = File(...),  # noqa: B008
-) -> AnalyzeResponse:
+) -> AnalyzeResponse | JSONResponse:
     """Принимает аудиофайл и возвращает его метаданные и оценку качества."""
     filename = Path(file.filename or 'audio').name
     extension = Path(filename).suffix.lower()
@@ -127,6 +152,7 @@ def analyze_audio(
 
             audio = audio_loader.load(temp_path)
             metadata = metadata_extractor.extract(audio)
+            loudness = analyze_loudness(audio)
             quality = quality_checker.evaluate(metadata)
 
             response = AnalyzeResponse(
@@ -142,41 +168,35 @@ def analyze_audio(
                 quality=QualityResponse(
                     verdict=quality.verdict,
                     checks=QualityChecksResponse(
-                        bitrate=QualityCheckResponse(
-                            status=quality.bitrate_status,
-                            message=quality.bitrate_message,
-                        ),
-                        channels=QualityCheckResponse(
-                            status=quality.channels_status,
-                            message=quality.channels_message,
-                        ),
+                        bitrate=quality.bitrate_message,
+                        channels=quality.channels_message,
                     ),
                 ),
+                loudness=LoudnessResponse(
+                    integrated_lufs=loudness.integrated_lufs,
+                    true_peak_dbtp=loudness.true_peak_dbtp,
+                    sample_peak=loudness.sample_peak,
+                    rms=loudness.rms,
+                ),
+                status=STATUS_MESSAGES[quality.verdict],
             )
 
             logger.info('Обработка файла завершена: %s', filename)
             return response
 
-    except HTTPException:
+    except HTTPException as exc:
+        if exc.status_code == 413:
+            return rejected_response(exc.status_code, str(exc.detail))
         raise
 
     except AudioFileNotFoundError as exc:
-        raise HTTPException(
-            status_code=404,
-            detail=str(exc),
-        ) from exc
+        return rejected_response(404, str(exc))
 
     except UnsupportedFormatError as exc:
-        raise HTTPException(
-            status_code=415,
-            detail=str(exc),
-        ) from exc
+        return rejected_response(415, str(exc))
 
     except AudioLoadError as exc:
-        raise HTTPException(
-            status_code=422,
-            detail=str(exc),
-        ) from exc
+        return rejected_response(422, str(exc))
 
     except Exception as exc:
         logger.exception(
